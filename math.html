@@ -1,15 +1,31 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>積木數字樂園</title><style>body{background:#e8f9ef;color:#153c45;font: bold 20px system-ui;text-align:center;margin:0;padding:24px}main{max-width:640px;margin:auto;background:white;border-radius:28px;padding:22px}button{font:inherit;padding:12px 18px;margin:5px;border:2px solid #a4cfbf;border-radius:16px;background:#fff5cb;color:inherit;cursor:pointer}button[aria-pressed=true]{background:#bbf2dc}#blocks{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px;margin:22px 0}.stack{display:grid;grid-template-columns:repeat(5,auto);gap:4px}.block{width:clamp(21px,7vw,43px);aspect-ratio:1;border-radius:8px;background:#ffbd52;box-shadow:inset 0 -5px #0002}.second{background:#58cacc}a{color:#176759}</style><main><a href="./">← 汽車遊戲</a><h1>積木數字樂園</h1><button id="count">數一數</button><button id="add">合起來</button><p id="prompt"></p><div id="blocks"></div><div id="answers"></div><p id="feedback" aria-live="polite"></p><button id="next" hidden>下一題</button></main><script>
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>積木數字樂園｜版本 2</title><style>
+*{box-sizing:border-box}body{margin:0;background:#edf3ff;color:#203450;font:700 19px system-ui;text-align:center}main{max-width:820px;margin:auto;padding:18px}header{background:#283e75;color:white;border-radius:28px;padding:18px;display:flex;align-items:center;justify-content:space-around;flex-wrap:wrap}h1{margin:8px;font-size:clamp(30px,7vw,52px)}header img{width:min(42%,200px);max-height:115px;object-fit:contain}section{background:white;border-radius:26px;padding:16px;margin-top:16px;box-shadow:0 8px 22px #21385815}nav,#answers{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}button{font:inherit;min-height:48px;padding:9px 14px;border:2px solid #c0cde9;border-radius:15px;background:#fff;color:inherit;cursor:pointer}button[aria-pressed=true],button.correct{background:#d4f6dd;border-color:#378759}#answers button{min-width:62px;font-size:28px}#work{min-height:114px;background:#f2f5ff;border-radius:18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:12px}.group{display:grid;grid-template-columns:repeat(5,auto);gap:4px}.cube{width:clamp(18px,5.5vw,37px);aspect-ratio:1;background:#ffbd53;border-radius:7px;box-shadow:inset 0 -4px #0002}.blue{background:#67cdd7}.empty{background:white;border:2px dashed #a0aecb;box-shadow:none}#feedback{min-height:2em}footer{margin:15px;font-size:13px}a{color:#294f93}
+</style><main><header><h1>積木數字樂園</h1><img alt="Numberblocks 官網圖片" src="https://cdn.prod.website-files.com/5ebbbacd07f0f10257ac30d9/65a14d6348372f1bdc269314_NUM_SHOWCOMP.avif" onerror="this.hidden=true"></header><section><nav aria-label="選擇玩法"></nav><p><button id="level">數字 1～5</button> <button id="voice">🔊 聽題目</button></p><p id="progress"></p><h2 id="prompt"></h2><div id="work"></div><p id="feedback" role="status"></p><div id="answers"></div><p><button id="next" hidden>下一題</button></p></section><footer><a href="https://www.blocksuniverse.tv/numberblocks/home">封面圖片來源 · Blocks Universe</a></footer></main>
+<script>
 const el=id=>document.getElementById(id);
-let mode='count',previous='',stars=0;
-const random=n=>1+Math.floor(Math.random()*n);
-function stack(n,color){const group=document.createElement('div');group.className='stack';group.setAttribute('aria-label',n+' 個積木');for(let i=0;i<n;i++){const square=document.createElement('span');square.className='block '+color;group.append(square)}return group}
-function round(){let a,b,key;do{a=random(5);b=mode==='add'?random(5):0;key=a+','+b}while(key===previous);previous=key;
- for(const id of ['count','add'])el(id).setAttribute('aria-pressed',String(id===mode));
- el('prompt').textContent=b?'兩堆積木合起來有幾個？':'數一數，有幾個積木？';
- el('blocks').replaceChildren(stack(a,''));if(b)el('blocks').append('＋',stack(b,'second'));
- el('answers').replaceChildren();el('feedback').textContent='⭐ '+stars;el('next').hidden=true;
- const total=a+b,max=b?10:5,options=new Set([total]);while(options.size<3)options.add(random(max));
- for(const n of [...options].sort((a,b)=>a-b)){const button=document.createElement('button');button.textContent=n;el('answers').append(button);button.onclick=()=>{if(n!==total){button.disabled=true;el('feedback').textContent='再數一次，慢慢來！';return}stars++;el('feedback').textContent='答對了！一共有 '+total+' 個。 ⭐ '+stars;for(const item of el('answers').children)item.disabled=true;el('next').hidden=false;el('next').focus()}}
+const modes=['數一數','合起來','比一比','排順序','補一補'];
+let mode=0,limit=5,round=0,total=0,previous='',solved=false,expected;
+const rand=n=>1+Math.floor(Math.random()*n);
+const shuffle=items=>{for(let i=items.length-1;i>0;i--){const j=rand(i+1)-1;[items[i],items[j]]=[items[j],items[i]]}return items};
+function group(n,color='',slots=n){const box=document.createElement('span');box.className='group';box.setAttribute('aria-label',n+' 個積木');box.role='img';for(let i=0;i<slots;i++){const cell=document.createElement('span');cell.className='cube '+(i<n?color:'empty');box.append(cell)}return box}
+function answer(value,label){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{if(solved)return;if(value!==expected){b.disabled=true;el('feedback').textContent='再試一次，慢慢來！';return}solved=true;total++;b.classList.add('correct');for(const option of el('answers').children)option.disabled=true;el('feedback').textContent='答對了！得到一顆星 ⭐';el('next').hidden=false;el('next').textContent=round===5?'再玩一輪':'下一題';if(round===5)el('feedback').textContent='🎉 完成五題！這一輪得到 '+total+' 顆星。';el('next').focus()};el('answers').append(b)}
+function question(){
+ let a,b,key;
+ do{a=mode===1?rand(limit-1):mode===3?rand(limit-2):rand(limit);b=mode===1?rand(limit-a):rand(limit);key=[mode,a,mode===0||mode===3?0:b].join(',')}while(key===previous||(mode===2&&a===b)||(mode===4&&a===limit));previous=key;
+ round++;solved=false;el('next').hidden=true;el('feedback').textContent='';el('progress').textContent='第 '+round+'／5 題 · ⭐ '+total;
+ const work=el('work');work.replaceChildren();el('answers').replaceChildren();
+ if(mode===0){el('prompt').textContent='有幾個積木？';work.append(group(a));expected=a}
+ if(mode===1){el('prompt').textContent='兩堆加起來有幾個？';work.append(group(a),'＋',group(b,'blue'));expected=a+b}
+ if(mode===2){el('prompt').textContent='哪一邊的積木比較多？';work.append(group(a),'或',group(b,'blue'));expected=a>b?'left':'right';answer('left','左邊');answer('right','右邊');return}
+ if(mode===3){el('prompt').textContent='中間少了哪個數字？';work.textContent=a+'　→　？　→　'+(a+2);expected=a+1}
+ if(mode===4){el('prompt').textContent='還要幾個積木才能填滿？';work.append(group(a,'blue',limit));expected=limit-a}
+ const options=new Set([expected]);while(options.size<3)options.add(rand(limit));for(const value of shuffle([...options]))answer(value,value);
 }
-for(const id of ['count','add'])el(id).onclick=()=>{mode=id;round()};el('next').onclick=round;round();
+function reset(){round=0;total=0;question()}
+const nav=document.querySelector('nav');
+modes.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',String(i===0));b.onclick=()=>{mode=i;[...nav.children].forEach((tab,j)=>tab.setAttribute('aria-pressed',String(i===j)));reset()};nav.append(b)});
+el('level').onclick=()=>{limit=limit===5?10:5;el('level').textContent='數字 1～'+limit;reset()};
+el('voice').hidden=!( 'speechSynthesis' in window );
+el('voice').onclick=()=>{speechSynthesis.cancel();const voice=new SpeechSynthesisUtterance(el('prompt').textContent);voice.lang='zh-TW';speechSynthesis.speak(voice)};
+el('next').onclick=()=>round===5?reset():question();reset();
 </script></html>
