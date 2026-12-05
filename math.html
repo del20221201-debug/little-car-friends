@@ -1,0 +1,15 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>積木數字樂園</title><style>body{background:#e8f9ef;color:#153c45;font: bold 20px system-ui;text-align:center;margin:0;padding:24px}main{max-width:640px;margin:auto;background:white;border-radius:28px;padding:22px}button{font:inherit;padding:12px 18px;margin:5px;border:2px solid #a4cfbf;border-radius:16px;background:#fff5cb;color:inherit;cursor:pointer}button[aria-pressed=true]{background:#bbf2dc}#blocks{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px;margin:22px 0}.stack{display:grid;grid-template-columns:repeat(5,auto);gap:4px}.block{width:clamp(21px,7vw,43px);aspect-ratio:1;border-radius:8px;background:#ffbd52;box-shadow:inset 0 -5px #0002}.second{background:#58cacc}a{color:#176759}</style><main><a href="./">← 汽車遊戲</a><h1>積木數字樂園</h1><button id="count">數一數</button><button id="add">合起來</button><p id="prompt"></p><div id="blocks"></div><div id="answers"></div><p id="feedback" aria-live="polite"></p><button id="next" hidden>下一題</button></main><script>
+const el=id=>document.getElementById(id);
+let mode='count',previous='',stars=0;
+const random=n=>1+Math.floor(Math.random()*n);
+function stack(n,color){const group=document.createElement('div');group.className='stack';group.setAttribute('aria-label',n+' 個積木');for(let i=0;i<n;i++){const square=document.createElement('span');square.className='block '+color;group.append(square)}return group}
+function round(){let a,b,key;do{a=random(5);b=mode==='add'?random(5):0;key=a+','+b}while(key===previous);previous=key;
+ for(const id of ['count','add'])el(id).setAttribute('aria-pressed',String(id===mode));
+ el('prompt').textContent=b?'兩堆積木合起來有幾個？':'數一數，有幾個積木？';
+ el('blocks').replaceChildren(stack(a,''));if(b)el('blocks').append('＋',stack(b,'second'));
+ el('answers').replaceChildren();el('feedback').textContent='⭐ '+stars;el('next').hidden=true;
+ const total=a+b,max=b?10:5,options=new Set([total]);while(options.size<3)options.add(random(max));
+ for(const n of [...options].sort((a,b)=>a-b)){const button=document.createElement('button');button.textContent=n;el('answers').append(button);button.onclick=()=>{if(n!==total){button.disabled=true;el('feedback').textContent='再數一次，慢慢來！';return}stars++;el('feedback').textContent='答對了！一共有 '+total+' 個。 ⭐ '+stars;for(const item of el('answers').children)item.disabled=true;el('next').hidden=false;el('next').focus()}}
+}
+for(const id of ['count','add'])el(id).onclick=()=>{mode=id;round()};el('next').onclick=round;round();
+</script></html>
