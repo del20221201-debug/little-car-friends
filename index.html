@@ -1,0 +1,126 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>小小汽車找朋友｜版本 5</title><style>
+*{box-sizing:border-box}body{margin:0;background:#fff5db;color:#18364a;font: bold 18px system-ui;text-align:center}main{max-width:720px;margin:auto;padding:24px 12px}h1{font-size:clamp(28px,6vw,54px);margin:10px}small{color:#526a72}nav{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:20px 0}button{font:inherit;color:inherit;border:2px solid #c6dedf;border-radius:18px;background:white;padding:10px;cursor:pointer;touch-action:manipulation}button[aria-pressed=true],.pick{outline:3px solid #e99b22;background:#fff0bf}.done{background:#d9f1dc;border-color:#67ad78}.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.line{grid-template-columns:1fr 1fr;column-gap:clamp(45px,16vw,130px)}.card{min-height:116px;z-index:1}.card canvas{display:block;width:100%;max-width:150px;margin:auto;height:auto}.back{background:#205b72;color:#fff;font-size:34px}.wrap{position:relative}#wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#msg{min-height:2.7em}.wrong{animation:shake .22s 2}@keyframes shake{50%{transform:translateX(5px)}}@media(prefers-reduced-motion:reduce){.wrong{animation:none}}.card img{display:block;width:100%;height:clamp(72px,16vw,120px);object-fit:contain;margin:auto;background:white;border-radius:10px}.credits{font-size:13px;margin-top:25px}body{background:radial-gradient(ellipse at top,#fff4cc,transparent 65%),#dff4f4}main{max-width:850px}nav{background:#fff;padding:12px;border-radius:23px;align-items:center;box-shadow:0 6px 18px #18424a18}select{font:inherit;padding:6px;border:1px solid #a1caca;border-radius:10px}.card{box-shadow:0 4px 0 #13385122}.card img{pointer-events:none;margin-bottom:5px}.line .card{touch-action:none;user-select:none}.line #wires{z-index:2}@media(max-width:480px){.card{padding:5px;font-size:14px}nav{font-size:15px}}.game{margin:20px auto 0;padding:clamp(10px,3vw,24px);border:2px solid #b5d5d3;border-radius:28px;background:#f5fcfc;box-shadow:0 10px 28px #21445218}.game nav{margin:0;background:#e8f6f5;box-shadow:none}.credits{margin-bottom:0}.quiz-logo{width:min(62%,280px);height:175px;object-fit:contain;grid-column:1/-1;justify-self:center;background:white;border-radius:22px;padding:12px}.quiz-option{min-height:64px}.quiz-next{grid-column:1/-1;justify-self:center;background:#fff0bf}.quiz-list{grid-template-columns:repeat(3,minmax(0,1fr))}</style>
+<main><h1>小小汽車找朋友</h1><section class="game" aria-label="遊戲區"><nav><label>配對組數 <select id="count"><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label><button id="line">車標連連看</button><button id="flip">汽車翻翻牌</button><button id="quiz">看車標猜品牌</button><button id="reset">換品牌再玩</button><button id="sound" aria-pressed="false">語音關</button></nav><p id="msg" aria-live="polite"></p><div class="wrap"><canvas id="wires"></canvas><div id="board" class="board"></div></div><p class="credits">圖片來源 <a href="https://www.kingautos.net/199592">車標</a> · <a href="https://www.kingautos.net/359541">Toyota</a> · <a href="https://www.kingautos.net/363885">Honda</a> · <a href="https://www.kingautos.net/366256">Ford</a> · <a href="https://www.kingautos.net/342680">Mazda</a> · <a href="https://www.kingautos.net/367731">Nissan</a> · <a href="https://www.kingautos.net/218248">Subaru</a> · <a href="https://haclab-co.github.io/car-logos/">猜品牌車標圖庫</a> · <a href="https://www.kingautos.net/370498">Mitsubishi</a> · <a href="https://www.kingautos.net/364200">Škoda</a> · <a href="https://www.kingautos.net/253371">Hyundai</a></p></section></main>
+<script>
+const brands=['Toyota','Honda','Ford','Mazda','Nissan','Subaru','Mitsubishi','Škoda','Hyundai'], colors=['#e7614d','#3796cc','#8a75bb','#dc722b','#087c75','#ae426d','#b93242','#348452','#3758a8'];
+const by=id=>document.getElementById(id), board=by('board'), msg=by('msg');
+let previous=[], count=3, drag=null; let mode, selected, open, matched, pending, muted=true, pairs;
+const photos=[
+ ['https://images3.kingautos.net/2018/03/31/EbxdLmsMTOpv7K2.jpg','https://images3.kingautos.net/2024/41/3/qaKZpJnE2qah186enw.webp'],
+ ['https://images3.kingautos.net/2018/03/31/vH6nVP198EeMJ0M.jpg','https://images3.kingautos.net/2025/25/4/qaOeocjHqtnQpKOf0A.webp'],
+ ['https://images3.kingautos.net/2018/03/31/sIbcxydefqUCxmo.jpg','https://images3.kingautos.net/2025/49/1/qaSb0p3ErtXU1KTL1A.webp'],['https://images3.kingautos.net/2018/03/31/PLdGLIfaODx1tRf.jpg','https://images3.kingautos.net/2022/02/23/l52SoMScl6SYopmila_0rqeklpyU.JPG'],['https://images3.kingautos.net/2018/03/31/GHZWLm5u31AwOZd.jpg','https://images3.kingautos.net/2026/11/3/qaTLn5iZqdamq5_cow.webp'],['https://images3.kingautos.net/2018/03/31/TR8c231NiAlIsry.jpg','https://images3.kingautos.net/2018/08/08/k0c6kMIjBB9LlKk1.jpg'],['https://images3.kingautos.net/2018/03/31/vvkqG1moKOCJFsE.jpg','https://images3.kingautos.net/2026/38/4/qczK0MiR1qbQ1KDKnw.webp'],['https://images3.kingautos.net/2018/03/31/wk5uBDG6IwZt0jf.jpg','https://images3.kingautos.net/2025/28/3/qaOf05eWpdbR2KTP0A.webp'],['https://images3.kingautos.net/2018/03/31/21NBTkLBYT277wA.jpg','https://images3.kingautos.net/2019/06/06/nRQ8yU0iFUlIwyx.jpg']
+];
+function art(i,car){
+ const img=document.createElement('img');
+ img.alt=brands[i]+(car?' 實車照片':' 品牌車標');
+ img.referrerPolicy='no-referrer';
+ img.src=photos[i][Number(car)];
+ return img;
+}
+function face(b,i,car){b.classList.remove('back');b.replaceChildren(art(i,car),document.createTextNode(brands[i]));b.setAttribute('aria-label',brands[i]+(car?' 汽車':' 車標'))}
+function back(b){b.classList.add('back');b.textContent='🚗';b.setAttribute('aria-label','翻開卡片 '+(Array.from(board.children).indexOf(b)+1))}
+function shuffle(items){for(let i=items.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[items[i],items[j]]=[items[j],items[i]]}return items}
+function draw(){const canvas=by('wires'), rect=board.getBoundingClientRect(), d=devicePixelRatio||1;canvas.width=rect.width*d;canvas.height=rect.height*d;const ctx=canvas.getContext('2d');ctx.scale(d,d);ctx.lineWidth=5;for(const [a,b,i] of pairs){const l=a.getBoundingClientRect(),r=b.getBoundingClientRect();ctx.beginPath();ctx.moveTo(l.right-rect.left,l.top+l.height/2-rect.top);ctx.lineTo(r.left-rect.left,r.top+r.height/2-rect.top);ctx.strokeStyle=colors[i];ctx.stroke()}if(drag?.points.length>1){ctx.beginPath();ctx.strokeStyle="#f28b20";ctx.lineCap="round";ctx.lineJoin="round";drag.points.forEach(([x,y],i)=>i?ctx.lineTo(x-rect.left,y-rect.top):ctx.moveTo(x-rect.left,y-rect.top));ctx.stroke()}}
+function say(words){if(!muted&&'speechSynthesis'in window){speechSynthesis.cancel();const voice=new SpeechSynthesisUtterance(words);voice.lang='zh-TW';speechSynthesis.speak(voice)}}
+function score(i){matched++;msg.textContent=matched===count?'🎉 所有汽車都找到朋友了！':'找到 '+brands[i]+' 了！ '+matched+' / '+count;say(msg.textContent.split('！')[0])}
+function play(b,i,side){
+ if(b.disabled||pending)return;
+ if(mode==='line'){
+ if(!selected||selected.side===side){selected?.b.classList.remove('pick');selected={b,i,side};b.classList.add('pick');return}
+ const a=selected;selected=null;a.b.classList.remove('pick');
+ if(a.i===i){for(const card of [a.b,b]){card.classList.add('done');card.disabled=true}pairs.push(side===1?[a.b,b,i]:[b,a.b,i]);draw();score(i)}
+ else{msg.textContent='再找找看，哪一台車的車標一樣？';b.classList.add('wrong');b.addEventListener('animationend',()=>b.classList.remove('wrong'),{once:true})}
+ }else{
+ if(open?.b===b)return;face(b,i,side===1);
+ if(!open){open={b,i};return}
+ const a=open;open=null;
+ if(a.i===i){for(const card of [a.b,b]){card.classList.add('done');card.disabled=true}score(i)}
+ else{msg.textContent='再翻兩張試試看！';pending=setTimeout(()=>{back(a.b);back(b);pending=null},900)}
+ }
+}
+function start(next){clearTimeout(pending);pending=null;mode=next;drag=null;selected=null;open=null;matched=0;pairs=[];board.replaceChildren();board.classList.toggle('line',mode==='line');for(const id of ['line','flip'])by(id).setAttribute('aria-pressed',id===mode);
+ msg.textContent=mode==='line'?'拖曳車標連到同品牌的車，也可以點兩張卡。':'翻開兩張牌，看看是不是同一個品牌。';
+ const pool=brands.map((_,i)=>i);count=Number(by("count").value);let group;do{group=shuffle([...pool]).slice(0,count)}while(group.length===previous.length&&group.every(i=>previous.includes(i)));previous=group;const left=group.map(i=>[i,0]),right=shuffle([...group]).map(i=>[i,1]);
+ const deck=mode==='line'?left.flatMap((v,i)=>[v,right[i]]):shuffle([...left,...right]);
+ for(const [i,side] of deck){const b=document.createElement('button');b.className='card';board.append(b);if(mode==='line')face(b,i,side===1);else back(b);b.dataset.i=i;b.dataset.side=side;b.onclick=()=>play(b,i,side)}draw();
+}
+by('line').onclick=()=>start('line');by('flip').onclick=()=>start('flip');by('reset').onclick=()=>start(mode);by('sound').onclick=()=>{muted=!muted;by('sound').textContent=muted?'語音關':'語音開';by('sound').setAttribute('aria-pressed',String(!muted));if(muted&&'speechSynthesis'in window)speechSynthesis.cancel();else say('一起找汽車朋友！')};window.addEventListener('resize',draw);start('line');
+by('count').onchange=()=>start(mode);
+board.addEventListener('pointerdown',e=>{
+ const b=e.target.closest('.card');
+ if(mode==='line'&&e.isPrimary&&e.button===0&&b&&!b.disabled)drag={b,id:e.pointerId,points:[[e.clientX,e.clientY]]};
+});
+window.addEventListener('pointermove',e=>{
+ if(drag?.id!==e.pointerId)return;
+ const [x,y]=drag.points[0];
+ if(drag.points.length===1&&Math.hypot(e.clientX-x,e.clientY-y)<7)return;
+ drag.points.push([e.clientX,e.clientY]);draw();
+});
+window.addEventListener('pointerup',e=>{
+ if(drag?.id!==e.pointerId)return;
+ const {b,points}=drag;drag=null;draw();
+ if(points.length<2)return;
+ const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.card');
+ window.addEventListener('click',blockClick,true);
+ setTimeout(()=>window.removeEventListener('click',blockClick,true),0);
+ if(!target||target.disabled||target.dataset.side===b.dataset.side)return;
+ selected?.b.classList.remove('pick');selected=null;
+ play(b,Number(b.dataset.i),Number(b.dataset.side));
+ play(target,Number(target.dataset.i),Number(target.dataset.side));
+});
+function blockClick(e){if(e.detail>0)e.stopPropagation()}
+window.addEventListener('pointercancel',e=>{if(drag?.id===e.pointerId){drag=null;draw()}});
+const extra=[
+ ['BMW','bmw'],['賓士','mercedes-benz'],['Audi','audi'],['Volkswagen','volkswagen'],
+ ['Volvo','volvo'],['Lexus','lexus'],['Kia','kia'],['Suzuki','suzuki'],['Tesla','tesla'],
+ ['MINI','mini'],['Porsche','porsche'],['Ferrari','ferrari'],['Lamborghini','lamborghini'],
+ ['Peugeot','peugeot'],['Renault','renault'],['Citroën','citroen'],['Fiat','fiat'],
+ ['Chevrolet','chevrolet'],['Jeep','jeep'],['Cadillac','cadillac'],['Dodge','dodge'],
+ ['GMC','gmc'],['Chrysler','chrysler'],['Lincoln','lincoln'],['Jaguar','jaguar'],
+ ['Land Rover','land-rover'],['Bentley','bentley'],['Aston Martin','aston-martin'],
+ ['McLaren','mclaren'],['Maserati','maserati'],['Alfa Romeo','alfa-romeo']
+];
+const quizPool=brands.map((name,i)=>({name,url:photos[i][0]})).concat(extra.map(([name,slug])=>({name,url:'https://raw.githubusercontent.com/filippofilip95/car-logos-dataset/master/logos/thumb/'+slug+'.png'})));
+let quizRun=0, lastQuiz=[], quizDeck=[], quizIndex=0;
+const unavailable=new Set();
+function beginQuiz(){
+ clearTimeout(pending);pending=null;mode='quiz';pairs=[];drag=null;selected=null;open=null;
+ for(const id of ['line','flip','quiz'])by(id).setAttribute('aria-pressed',String(id==='quiz'));
+ board.classList.remove('line');board.classList.add('quiz-list');
+ count=Number(by('count').value);
+ const available=quizPool.filter(item=>!unavailable.has(item));
+ const fresh=shuffle(available.filter(item=>!lastQuiz.includes(item)));
+ quizDeck=[...fresh,...shuffle(available.filter(item=>lastQuiz.includes(item)))];
+ quizIndex=0;lastQuiz=[];quizRun++;showQuestion();
+}
+function showQuestion(){
+ const run=quizRun;
+ board.replaceChildren();draw();
+ if(lastQuiz.length===count){msg.textContent='🎉 全部答對了！';say('全部答對了');return}
+ const answer=quizDeck[quizIndex++];
+ if(!answer){msg.textContent='車標圖片暫時載入不了，請確認網路後重玩。';return}
+ msg.textContent='第 '+(lastQuiz.length+1)+' / '+count+' 題 · 這是哪一個品牌？';
+ const logo=document.createElement('img');logo.className='quiz-logo';logo.alt='猜猜這個車標';logo.referrerPolicy='no-referrer';
+ board.append(logo);
+ logo.onerror=()=>{if(mode==='quiz'&&run===quizRun&&logo.isConnected){unavailable.add(answer);showQuestion()}};
+ logo.onload=()=>{
+ if(mode!=='quiz'||run!==quizRun||!logo.isConnected)return;
+ const options=shuffle([answer,...shuffle(quizPool.filter(item=>item!==answer)).slice(0,2)]);
+ for(const option of options){
+  const button=document.createElement('button');button.className='quiz-option';button.textContent=option.name;board.append(button);
+  button.onclick=()=>{
+   if(option!==answer){button.disabled=true;msg.textContent='再猜一次！';say(option.name);return}
+   lastQuiz.push(answer);msg.textContent='答對了！這是 '+answer.name;say(msg.textContent);
+   board.querySelectorAll('.quiz-option').forEach(b=>b.disabled=true);button.classList.add('done');
+   const next=document.createElement('button');next.className='quiz-next';next.textContent=lastQuiz.length===count?'看結果':'下一題';next.onclick=showQuestion;board.append(next);next.focus();
+  };
+ }
+ };
+ logo.src=answer.url;
+}
+by('quiz').onclick=beginQuiz;
+for(const id of ['line','flip'])by(id).onclick=()=>{
+ quizRun++;board.classList.remove('quiz-list');by('quiz').setAttribute('aria-pressed','false');start(id);
+};
+by('reset').onclick=by('count').onchange=()=>mode==='quiz'?beginQuiz():start(mode);
+</script></html>
